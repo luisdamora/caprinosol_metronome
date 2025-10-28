@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 // --- Iconos SVG para Play/Pause ---
 // (Usamos SVG en línea para mantenerlo en un solo archivo)
@@ -24,13 +24,13 @@ export default function App() {
   const [currentBeat, setCurrentBeat] = useState(1); // Latido actual (1-indexed)
 
   // --- Refs para Audio y Timer ---
-  const audioContextRef = useRef(null);
-  const timerRef = useRef(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const timerRef = useRef<number | null>(null);
 
   // --- Función para reproducir el sonido (Bip/Tick) ---
-  const playBeep = (isAccent) => {
+  const playBeep = (isAccent: boolean) => {
     if (!audioContextRef.current) return;
-    const context = audioContextRef.current;
+    const context: AudioContext = audioContextRef.current;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const now = context.currentTime;
@@ -47,7 +47,7 @@ export default function App() {
   // --- Efecto Principal (El "motor" del metrónomo) ---
   useEffect(() => {
     if (isRunning) {
-      clearInterval(timerRef.current);
+      if (timerRef.current !== null) clearInterval(timerRef.current);
       const interval = (60 / bpm) * 1000;
 
       // --- IMPORTANTE: Sincronizar el primer latido ---
@@ -57,7 +57,7 @@ export default function App() {
       playBeep(isInitialAccent);
 
       // Luego, configuramos el intervalo para *los siguientes* latidos
-      timerRef.current = setInterval(() => {
+      timerRef.current = window.setInterval(() => {
         setCurrentBeat(prevBeat => {
           const nextBeat = (prevBeat % beatsPerMeasure) + 1;
           const isAccent = nextBeat === 1;
@@ -66,9 +66,11 @@ export default function App() {
         });
       }, interval);
 
-      return () => clearInterval(timerRef.current);
+      return () => {
+        if (timerRef.current !== null) clearInterval(timerRef.current);
+      };
     } else {
-      clearInterval(timerRef.current);
+      if (timerRef.current !== null) clearInterval(timerRef.current);
       setCurrentBeat(1);
     }
   }, [isRunning, bpm, beatsPerMeasure]); // Dependencias del efecto
@@ -76,22 +78,23 @@ export default function App() {
   // --- Handler para el botón Play/Pause ---
   const togglePlay = () => {
     if (!audioContextRef.current) {
-      audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx: any = (window as any).AudioContext || (window as any).webkitAudioContext;
+      audioContextRef.current = new AudioCtx();
     }
-    if (audioContextRef.current.state === 'suspended') {
+    if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
       audioContextRef.current.resume();
     }
     setIsRunning(!isRunning);
   };
 
   // --- Nuevos Handlers para sincronizar BPM y Segundos ---
-  const handleBpmChange = (newBpm) => {
+  const handleBpmChange = (newBpm: number) => {
     const constrainedBpm = Math.max(1, Math.min(60, newBpm));
     setBpm(constrainedBpm);
     setSecondsPerBeat((60 / constrainedBpm).toFixed(2));
   };
 
-  const handleSecondsChange = (newSecondsStr) => {
+  const handleSecondsChange = (newSecondsStr: string) => {
     setSecondsPerBeat(newSecondsStr);
     const newSeconds = parseFloat(newSecondsStr);
     if (!isNaN(newSeconds) && newSeconds > 0) {
